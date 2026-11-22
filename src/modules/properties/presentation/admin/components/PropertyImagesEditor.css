@@ -1,0 +1,21 @@
+/* Complementos de la sección de imágenes del formulario de edición
+   (el resto de los estilos viene de PropertyFormModal.css) */
+.pimg {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pimg__upload--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pimg__thumb--deleting {
+  opacity: 0.4;
+}
+
+.pform__remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

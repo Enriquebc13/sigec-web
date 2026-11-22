@@ -7,11 +7,14 @@ import type {
   PropertyType,
 } from "../../../domain/entities/property.entity";
 import { ConfirmDialog } from "../../../../../components/ConfirmDialog";
+import type { PropertyImageItem } from "../../../../images/domain/entities/image.entity";
+import { usePropertyImages } from "../hooks/use-property-images";
 import { useUpdateProperty } from "../hooks/use-update-property";
 import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
 } from "../property-labels";
+import { PropertyImagesEditor } from "./PropertyImagesEditor";
 import "./PropertyFormModal.css"; // estilos base del formulario (overlay, campos, botones)
 
 type Props = {
@@ -19,6 +22,8 @@ type Props = {
   onClose: () => void;
   /** Se llama cuando los cambios quedaron guardados, con las solicitudes que la API rechazó sola */
   onSaved: (autoRejected: AutoRejectedRequest[]) => void;
+  /** Se llama al cerrar si se subieron o eliminaron imágenes, para recargar el listado */
+  onImagesChanged?: () => void;
 };
 
 type FormState = {
@@ -108,21 +113,41 @@ function buildChanges(property: Property, form: FormState): UpdatePropertyDto {
   return changes;
 }
 
-export function EditPropertyModal({ property, onClose, onSaved }: Props) {
+export function EditPropertyModal({
+  property,
+  onClose,
+  onSaved,
+  onImagesChanged,
+}: Props) {
   const { update, loading, error } = useUpdateProperty();
+  const imageState = usePropertyImages(property.id, property.images);
+  // Imagen que el admin pidió eliminar (se confirma en un diálogo)
+  const [imageToDelete, setImageToDelete] = useState<PropertyImageItem | null>(null);
   const [form, setForm] = useState<FormState>(() => toForm(property));
   const [noChanges, setNoChanges] = useState(false);
   // Confirmación antes de volver a publicar una propiedad rentada o reservada
   const [confirming, setConfirming] = useState(false);
 
-  // Cerrar con Escape (no mientras se guarda)
+  // Guardando datos o subiendo/eliminando imágenes: no se puede cerrar
+  const busy = loading || imageState.busy;
+
+  // Al cerrar, si hubo cambios de imágenes se recarga el listado de fondo
+  const imagesChanged = imageState.changed;
+  const close = () => {
+    if (imagesChanged) onImagesChanged?.();
+    onClose();
+  };
+
+  // Cerrar con Escape (no mientras se guarda ni con un diálogo de confirmación abierto)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) onClose();
+      if (e.key !== "Escape" || busy || confirming || imageToDelete) return;
+      if (imagesChanged) onImagesChanged?.();
+      onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, loading]);
+  }, [onClose, onImagesChanged, busy, confirming, imageToDelete, imagesChanged]);
 
   const set =
     (field: keyof FormState) =>
@@ -182,7 +207,7 @@ export function EditPropertyModal({ property, onClose, onSaved }: Props) {
     <div
       className="pform__overlay"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onClose();
+        if (e.target === e.currentTarget && !busy) close();
       }}
     >
       <div
@@ -366,6 +391,20 @@ export function EditPropertyModal({ property, onClose, onSaved }: Props) {
             </div>
           </fieldset>
 
+          {/* Las imágenes se guardan al momento, sin esperar a "Guardar cambios" */}
+          <PropertyImagesEditor
+            images={imageState.images}
+            uploading={imageState.uploading}
+            deletingId={imageState.deletingId}
+            error={imageState.error}
+            failedCount={imageState.failedCount}
+            onAdd={imageState.add}
+            onAskRemove={(image) => {
+              imageState.clearError();
+              setImageToDelete(image);
+            }}
+          />
+
           {message && (
             <p className="pform__error" role="alert">
               {message}
@@ -376,18 +415,41 @@ export function EditPropertyModal({ property, onClose, onSaved }: Props) {
             <button
               type="button"
               className="pform__btn pform__btn--ghost"
-              onClick={onClose}
-              disabled={loading}
+              onClick={close}
+              disabled={busy}
             >
               Cancelar
             </button>
-            <button type="submit" className="pform__btn" disabled={loading}>
+            <button type="submit" className="pform__btn" disabled={busy}>
               {loading ? "Guardando..." : "Guardar cambios"}
             </button>
           </div>
         </form>
       </div>
     </div>
+
+    {imageToDelete && (
+      <ConfirmDialog
+        title="Eliminar imagen"
+        message={
+          imageState.images[0]?.id === imageToDelete.id && imageState.images.length > 1
+            ? "Vas a eliminar la portada de la propiedad: la siguiente imagen pasará a ser la portada. La imagen se borra para siempre y no se puede deshacer. ¿Continuar?"
+            : "La imagen se borra para siempre y no se puede deshacer. ¿Seguro que quieres eliminarla?"
+        }
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Cancelar"
+        danger
+        loading={imageState.deletingId === imageToDelete.id}
+        error={imageState.error}
+        onConfirm={async () => {
+          if (await imageState.remove(imageToDelete)) setImageToDelete(null);
+        }}
+        onCancel={() => {
+          imageState.clearError();
+          setImageToDelete(null);
+        }}
+      />
+    )}
 
     {confirming && (
       <ConfirmDialog

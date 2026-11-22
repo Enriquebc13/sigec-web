@@ -65,15 +65,15 @@ const stack = [
   "Prisma",
   "MySQL",
   "JWT",
-  "Docker",
+  // "Docker",
   "Swagger",
 ];
 
 const team = [
-  { name: "Enrique Báez Cruz", role: "Frontend" },
-  { name: "Martín Sánchez Herrera", role: "Backend" },
-  { name: "Gerardo Cortés Pastrana", role: "Full stack" },
-  { name: "Kevin Licona Silva", role: "Tester" },
+  { name: "Enrique Báez Cruz", },
+  { name: "Martín Sánchez Herrera", },
+  { name: "Gerardo Cortés Pastrana",  },
+  { name: "Kevin Licona Silva", },
 ];
 
 const initials = (name: string) =>
@@ -207,7 +207,7 @@ export function About({ backTo = "/" }: Props) {
                 </span>
 
                 <h3>{member.name}</h3>
-                <p>{member.role}</p>
+                {/* <p>{member.role}</p> */}
               </article>
             ))}
           </div>

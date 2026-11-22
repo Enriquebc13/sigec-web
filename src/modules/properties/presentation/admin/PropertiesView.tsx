@@ -174,6 +174,7 @@ export function PropertiesView() {
           property={editing}
           onClose={() => setEditing(null)}
           onSaved={handleUpdated}
+          onImagesChanged={reload}
         />
       )}
 
