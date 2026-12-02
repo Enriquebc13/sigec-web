@@ -196,11 +196,11 @@ export function Landing() {
         )}
       </header>
 
-      {!user && (
+      {/* {!user && (
         <Link to="/register" className="landing__side-tab">
           Regístrate
         </Link>
-      )}
+      )} */}
 
       <section
         className="landing__hero"
